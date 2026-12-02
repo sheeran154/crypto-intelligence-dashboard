@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Crypto Intelligence Dashboard</title>
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">◈</span>
+    <div>
+      <h1>Crypto Intelligence</h1>
+      <p class="sub">Live market dashboard · data via CoinGecko</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <span id="last-updated" class="updated" aria-live="polite">—</span>
+    <button id="refresh-btn" class="btn btn-ghost" type="button">⟳ Refresh</button>
+  </div>
+</header>
+
+<div id="error-banner" class="banner banner-error" hidden>
+  <span id="error-text"></span>
+  <button id="error-retry" class="btn btn-small" type="button">Retry</button>
+</div>
+
+<main class="layout">
+  <!-- Market cards -->
+  <section class="panel market-panel" aria-label="Top cryptocurrencies">
+    <div class="panel-head">
+      <h2>Market</h2>
+      <span class="hint">BTC · ETH · SOL — tap a card to chart it</span>
+    </div>
+    <div id="market-cards" class="cards">
+      <div class="card skeleton" aria-hidden="true"></div>
+      <div class="card skeleton" aria-hidden="true"></div>
+      <div class="card skeleton" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <!-- Chart -->
+  <section class="panel chart-panel" aria-label="Price chart">
+    <div class="panel-head">
+      <h2 id="chart-title">Chart</h2>
+      <div class="range-group" role="group" aria-label="Chart range">
+        <button class="range-btn" data-days="1" type="button">24H</button>
+        <button class="range-btn active" data-days="7" type="button">7D</button>
+        <button class="range-btn" data-days="30" type="button">30D</button>
+        <button class="range-btn" data-days="365" type="button">1Y</button>
+      </div>
+    </div>
+    <div id="chart-stats" class="chart-stats"></div>
+    <div class="chart-wrap">
+      <canvas id="chart"></canvas>
+      <div id="chart-tooltip" class="chart-tooltip"></div>
+      <div id="chart-loading" class="chart-loading" hidden>Loading chart…</div>
+    </div>
+  </section>
+
+  <!-- Search + Watchlist -->
+  <section class="panel watch-panel" aria-label="Watchlist">
+    <div class="panel-head"><h2>Watchlist</h2></div>
+    <div class="search-box">
+      <input id="search-input" type="search" placeholder="Search coins — e.g. Cardano, LINK, doge…" autocomplete="off" aria-label="Search cryptocurrencies" />
+      <div id="search-results" class="search-results" hidden></div>
+    </div>
+    <div id="watchlist" class="watchlist"></div>
+  </section>
+
+  <!-- Portfolio -->
+  <section class="panel portfolio-panel" aria-label="Portfolio tracker">
+    <div class="panel-head">
+      <h2>Portfolio</h2>
+      <button id="add-holding-btn" class="btn btn-primary" type="button">+ Add holding</button>
+    </div>
+    <div id="portfolio-summary" class="portfolio-summary"></div>
+    <div id="portfolio-list" class="portfolio-list"></div>
+  </section>
+</main>
+
+<!-- Holding modal -->
+<div id="holding-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-card">
+    <h3 id="modal-title">Add holding</h3>
+    <label>Coin
+      <input id="f-coin-search" type="search" placeholder="Search coin…" autocomplete="off" />
+      <div id="f-coin-results" class="search-results inline" hidden></div>
+      <div id="f-coin-chosen" class="chosen" hidden></div>
+    </label>
+    <label>Quantity
+      <input id="f-qty" type="number" min="0" step="any" placeholder="0.25" />
+    </label>
+    <label>Buy price (USD)
+      <input id="f-buy" type="number" min="0" step="any" placeholder="65000" />
+    </label>
+    <p id="f-error" class="form-error" hidden></p>
+    <div class="modal-actions">
+      <button id="f-cancel" class="btn btn-ghost" type="button">Cancel</button>
+      <button id="f-save" class="btn btn-primary" type="button">Save</button>
+    </div>
+  </div>
+</div>
+
+<footer class="footer">
+  <span>Live data: CoinGecko public API (Coinbase spot fallback). Prices refresh every 60s. Watchlist &amp; portfolio are stored locally in your browser.</span>
+</footer>
+
+
+<script>
+/* API fully down: every price request fails like a network outage. */
+window.fetch = () => Promise.reject(new TypeError("Failed to fetch"));
+</script>
+
+
+<script>
+const THREE_DAYS_AGO = Date.now() - 3*24*3600*1000;
+localStorage.setItem("cid.snapshot.v1", JSON.stringify({
+  savedAt: THREE_DAYS_AGO,
+  markets: {
+    bitcoin: { id:"bitcoin", symbol:"BTC", name:"Bitcoin", image:"", price:59598, change24h:-2.13, high24h:61407, low24h:59509, volume24h:2.7e10, marketCap:1.2e12, rank:1 },
+    ethereum: { id:"ethereum", symbol:"ETH", name:"Ethereum", image:"", price:1664.18, change24h:-2.24, high24h:1720, low24h:1651, volume24h:9.4e9, marketCap:2e11, rank:2 },
+    solana: { id:"solana", symbol:"SOL", name:"Solana", image:"", price:72.31, change24h:-1.44, high24h:74, low24h:72, volume24h:2.1e9, marketCap:4.2e10, rank:7 }
+  },
+  charts: { "bitcoin:7": [ {t: THREE_DAYS_AGO-86400000, price: 58000}, {t: THREE_DAYS_AGO, price: 59598} ] }
+}));
+localStorage.setItem("cid.watchlist.v1", JSON.stringify([{id:"bitcoin",symbol:"BTC",name:"Bitcoin"},{id:"ethereum",symbol:"ETH",name:"Ethereum"},{id:"solana",symbol:"SOL",name:"Solana"}]));
+</script>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

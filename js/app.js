@@ -61,6 +61,14 @@ const fmtCompact = (n) =>
 const fmtPct = (n) => (n === null || n === undefined || !Number.isFinite(n) ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`);
 const cls = (n) => (n === null || n === undefined ? "" : n >= 0 ? "up" : "down");
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/** Honest staleness label: clock time today, date+time otherwise, age warning past 1h. */
+function savedLabel(ts) {
+  const d = new Date(ts);
+  const time = d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+  const sameDay = d.toDateString() === new Date().toDateString();
+  const base = sameDay ? time : `${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}, ${time}`;
+  return Date.now() - ts > 3_600_000 ? `${base} · may be outdated` : base;
+}
 
 /* ---------- error banner ---------- */
 function showError(msg) {
@@ -134,7 +142,7 @@ async function loadChart() {
   } catch (e) {
     if (mySeq !== state.chartSeq) return;
     if (snapPoints?.length) {
-      showError(`Chart API unreachable — showing saved chart from ${new Date(snap.savedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}.`);
+      showError(`Chart API unreachable — showing saved chart from ${savedLabel(snap.savedAt)}.`);
     } else {
       chart.setData([]);
       els.chartStats.innerHTML = "";
@@ -412,8 +420,7 @@ async function refreshMarkets({ force = false } = {}) {
       }
       showError("CoinGecko is unreachable — showing Coinbase spot prices for BTC/ETH/SOL. Other data may be stale.");
     } else if (state.snapshotAt) {
-      const when = new Date(state.snapshotAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
-      showError(`Price API unreachable — showing saved data from ${when}.`);
+      showError(`Price API unreachable — showing saved data from ${savedLabel(state.snapshotAt)}.`);
     } else {
       showError(e instanceof ApiError ? e.message : "Could not load prices.");
     }
@@ -422,7 +429,7 @@ async function refreshMarkets({ force = false } = {}) {
   renderWatchlist();
   renderPortfolio();
   els.lastUpdated.textContent = state.snapshotAt
-    ? "Saved " + new Date(state.snapshotAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    ? "Saved " + savedLabel(state.snapshotAt)
     : "Updated " + new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
@@ -453,7 +460,7 @@ renderCards();
 renderWatchlist();
 renderPortfolio();
 if (state.snapshotAt) {
-  els.lastUpdated.textContent = "Saved " + new Date(state.snapshotAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  els.lastUpdated.textContent = "Saved " + savedLabel(state.snapshotAt);
 }
 refreshAll();
 setInterval(() => refreshMarkets(), REFRESH_MS);
