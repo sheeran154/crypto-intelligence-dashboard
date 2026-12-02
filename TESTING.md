@@ -2,7 +2,15 @@
 
 Tested 2026-12-02 (WIB). Live app: https://sheeran154.github.io/crypto-intelligence-dashboard/
 
-## Automated tests (`node test/portfolio.test.mjs`) — 12/12 PASS
+## Automated tests — 19/19 PASS
+
+`node test/cache.test.mjs` (7 tests, counting fetch stub + localStorage shim):
+- markets repeat within TTL = 0 extra requests; force bypasses TTL ✓
+- history: 4 ranges clicked twice = 4 requests total (not 8) ✓
+- dedupe: 5 concurrent identical calls share 1 request ✓
+- search repeat cached; snapshot roundtrip; corrupt-store backup restore ✓
+
+`node test/portfolio.test.mjs` (12 tests):
 
 Unit tests (P/L math in `js/portfolio.js`):
 - profit case: 0.5 BTC @ 60,000 → 66,000 = +$3,000 (+10%) ✓
@@ -48,12 +56,27 @@ Live API smoke tests (CoinGecko, real network):
    every coin image self-removes on load failure (`onerror`) so a CDN outage can
    never leave broken-image glyphs. Verified with a deliberate broken-URL render:
    clean text-only cards, zero glyphs.
+6. **No request cache (self-inflicted 429s).** Every range click and poll hit the
+   API. Fix: TTL cache (markets 45s, history 5min, search 60s) + in-flight
+   dedupe in `api.js`; manual refresh forces. Proven by counting-stub tests:
+   4 ranges clicked twice = 4 requests total; 5 concurrent identical calls = 1.
+7. **No snapshot (cold reload during an outage showed "No data").** Fix: last
+   successful markets + chart series persist to `cid.snapshot.v1`; boot paints
+   the snapshot instantly (labeled "Saved HH:MM:SS") and live data replaces it.
+   Proven by a two-phase headless test: phase 2 ran with every fetch failing
+   and still rendered full prices/chart/portfolio from the snapshot
+   (`shots/phase2-api-down.png`).
+8. **New watchlist coin showed "—" until the next poll.** Fix: targeted
+   single-coin fetch on add (row shows "…" while in flight), merged into state
+   immediately; the TTL cache absorbs repeats.
 
 ## Screenshots
 
 - `shots/desktop.png` — full dashboard at 1440px (recorded live CoinGecko data,
   captured 2026-12-02 17:03 WIB; BTC $59,598, portfolio P/L −$327.90 / −1.06%)
 - `shots/mobile.png` — same state at 390px, single-column layout
+- `shots/phase2-api-down.png` — cold reload with every API request failing:
+  full dashboard rendered from the saved snapshot, honestly labeled
 
 ## Known limitations
 
