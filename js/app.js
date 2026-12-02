@@ -69,7 +69,7 @@ function renderCards() {
     return `
     <button class="card${sel}" data-coin="${m.id}" type="button" aria-label="Chart ${esc(m.name)}">
       <div class="card-top">
-        <img src="${esc(m.image)}" alt="" loading="lazy" />
+        ${m.image ? `<img src="${esc(m.image)}" alt="" loading="lazy" />` : ""}
         <span class="card-name">${esc(m.name)}</span>
         <span class="card-sym">${esc(m.symbol)} · #${m.rank ?? "—"}</span>
       </div>
@@ -319,7 +319,9 @@ $("f-cancel").addEventListener("click", closeModal);
 modal.addEventListener("click", (e) => {
   if (e.target === modal) closeModal();
 });
+let saving = false;
 $("f-save").addEventListener("click", () => {
+  if (saving || modal.hidden) return; // guard against double-click creating duplicates
   const err = $("f-error");
   if (!state.chosenCoin) {
     err.textContent = "Pick a coin from the search results first.";
@@ -333,9 +335,11 @@ $("f-save").addEventListener("click", () => {
     return;
   }
   const holding = { id: state.chosenCoin.id, symbol: state.chosenCoin.symbol, name: state.chosenCoin.name, qty: v.qty, buyPrice: v.buyPrice };
+  saving = true;
   if (state.editingIndex !== null) store.updateHolding(state.editingIndex, holding);
   else store.addHolding(holding);
   closeModal();
+  saving = false;
   renderPortfolio();
   refreshMarkets();
 });

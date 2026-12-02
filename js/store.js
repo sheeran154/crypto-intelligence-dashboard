@@ -18,15 +18,27 @@ function read(key, fallback) {
     const raw = localStorage.getItem(key);
     if (raw === null) return fallback;
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : fallback;
+    if (Array.isArray(parsed)) return parsed;
+    throw new Error("not an array");
   } catch {
+    // Corrupt primary copy: restore from the write-through backup instead of
+    // silently resetting to defaults (which would lose user data).
+    try {
+      const bak = JSON.parse(localStorage.getItem(key + ".bak"));
+      if (Array.isArray(bak)) {
+        localStorage.setItem(key, JSON.stringify(bak));
+        return bak;
+      }
+    } catch { /* backup also unusable */ }
     return fallback;
   }
 }
 
 function write(key, value) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    const serialized = JSON.stringify(value);
+    localStorage.setItem(key, serialized);
+    localStorage.setItem(key + ".bak", serialized);
   } catch {
     /* storage full/unavailable — state stays in memory for the session */
   }
