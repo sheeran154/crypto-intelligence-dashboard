@@ -2,7 +2,7 @@
 
 Tested 2026-12-02 (WIB). Live app: https://sheeran154.github.io/crypto-intelligence-dashboard/
 
-## Automated tests — 19/19 PASS
+## Automated tests — 21/21 PASS
 
 `node test/cache.test.mjs` (7 tests, counting fetch stub + localStorage shim):
 - markets repeat within TTL = 0 extra requests; force bypasses TTL ✓
@@ -10,7 +10,7 @@ Tested 2026-12-02 (WIB). Live app: https://sheeran154.github.io/crypto-intellige
 - dedupe: 5 concurrent identical calls share 1 request ✓
 - search repeat cached; snapshot roundtrip; corrupt-store backup restore ✓
 
-`node test/portfolio.test.mjs` (12 tests):
+`node test/portfolio.test.mjs` (14 tests):
 
 Unit tests (P/L math in `js/portfolio.js`):
 - profit case: 0.5 BTC @ 60,000 → 66,000 = +$3,000 (+10%) ✓
@@ -89,3 +89,9 @@ Live API smoke tests (CoinGecko, real network):
 - Watchlist/portfolio persist per-browser in localStorage (no account sync).
 - Binance API was evaluated and rejected: geo-blocked from this region
   ("Service unavailable from a restricted location").
+
+9. **Sub-cent totals collapsed to $0.00 (found by Hermes, debate round 2).**
+   1000 SHIB @ $0.000005, price $0.00000368 → TOTAL VALUE $0.00 / COST $0.01 /
+   P/L -$0.00 beside RETURN -26.40%. Fix: `fmtMoney` keeps significant digits
+   below one cent and never renders "-$0.00". Proven by unit test + screenshot
+   (`shots/shib-repro-fixed.png`): $0.00368 / $0.005 / -$0.00132 / -26.40%.
