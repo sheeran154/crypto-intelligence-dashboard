@@ -35,6 +35,7 @@ const state = {
   chosenCoin: null,
   pendingIds: new Set(), // watchlist coins whose first price fetch is in flight
   snapshotAt: null, // when the displayed snapshot data was saved (stale marker)
+  chartSeq: 0, // increments per loadChart; stale fetches must not paint
 };
 
 const chart = new PriceChart($("chart"), $("chart-tooltip"));
@@ -44,6 +45,15 @@ const fmtUsd = (n, digits = 2) =>
   n === null || n === undefined || !Number.isFinite(n)
     ? "—"
     : n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits });
+/** Adaptive price format: tiny-priced coins keep significant digits instead of "$0.0000". */
+const fmtPrice = (p) => {
+  if (p === null || p === undefined || !Number.isFinite(p)) return "—";
+  if (p >= 100) return fmtUsd(p, 2);
+  if (p >= 1) return fmtUsd(p, 4);
+  if (p >= 0.01) return fmtUsd(p, 4);
+  const s = p.toFixed(10).replace(/0+$/, "").replace(/\.$/, ".0");
+  return "$" + s;
+};
 const fmtCompact = (n) =>
   n === null || n === undefined || !Number.isFinite(n)
     ? "—"
@@ -75,7 +85,7 @@ function renderCards() {
         <span class="card-name">${esc(m.name)}</span>
         <span class="card-sym">${esc(m.symbol)} · #${m.rank ?? "—"}</span>
       </div>
-      <div class="card-price">${fmtUsd(m.price, m.price >= 100 ? 2 : 4)}</div>
+      <div class="card-price">${fmtPrice(m.price)}</div>
       <div class="card-change ${cls(m.change24h)}">${fmtPct(m.change24h)} <span style="color:var(--muted);font-weight:400">24h</span></div>
       <div class="card-meta">
         <span>High <b>${fmtUsd(m.high24h, 0)}</b></span>
@@ -102,13 +112,14 @@ function renderChartPoints(points) {
   const lo = Math.min(...points.map((p) => p.price));
   const chg = first ? ((last - first) / first) * 100 : null;
   els.chartStats.innerHTML = `
-      <span>Now <b>${fmtUsd(last, last >= 100 ? 2 : 4)}</b></span>
+      <span>Now <b>${fmtPrice(last)}</b></span>
       <span>Period <b class="${cls(chg)}">${fmtPct(chg)}</b></span>
-      <span>High <b>${fmtUsd(hi, hi >= 100 ? 2 : 4)}</b></span>
-      <span>Low <b>${fmtUsd(lo, lo >= 100 ? 2 : 4)}</b></span>`;
+      <span>High <b>${fmtPrice(hi)}</b></span>
+      <span>Low <b>${fmtPrice(lo)}</b></span>`;
 }
 
 async function loadChart() {
+  const mySeq = ++state.chartSeq; // race guard: only the latest request may paint
   const chartKey = `${state.selected.id}:${state.chartDays}`;
   const snap = store.getSnapshot();
   const snapPoints = snap?.charts?.[chartKey];
@@ -116,10 +127,12 @@ async function loadChart() {
   els.chartLoading.hidden = Boolean(snapPoints?.length);
   try {
     const points = await fetchHistory(state.selected.id, state.chartDays);
+    if (mySeq !== state.chartSeq) return; // a newer selection superseded this fetch
     renderChartPoints(points);
     store.saveSnapshot({ chartKey, chartPoints: points });
     hideError();
   } catch (e) {
+    if (mySeq !== state.chartSeq) return;
     if (snapPoints?.length) {
       showError(`Chart API unreachable — showing saved chart from ${new Date(snap.savedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}.`);
     } else {
@@ -128,7 +141,7 @@ async function loadChart() {
       showError(e instanceof ApiError ? e.message : "Could not load chart data.");
     }
   } finally {
-    els.chartLoading.hidden = true;
+    if (mySeq === state.chartSeq) els.chartLoading.hidden = true;
   }
 }
 
@@ -160,7 +173,7 @@ function renderWatchlist() {
     .map((c) => {
       const m = state.markets.get(c.id);
       const pending = state.pendingIds.has(c.id);
-      const price = m ? fmtUsd(m.price, m.price >= 100 ? 2 : 4) : pending ? "…" : "—";
+      const price = m ? fmtPrice(m.price) : pending ? "…" : "—";
       const chg = m ? `<span class="${cls(m.change24h)}">${fmtPct(m.change24h)}</span>` : "";
       const img = m?.image ? `<img src="${esc(m.image)}" alt="" loading="lazy" onerror="this.remove()" />` : "";
       return `
@@ -279,7 +292,7 @@ function renderPortfolio() {
       <div class="holding-row">
         <div class="holding-main">
           <div class="t">${esc(h.name)} <span style="color:var(--muted)">${esc(h.symbol)}</span></div>
-          <div class="s">${h.qty} @ ${fmtUsd(h.buyPrice, h.buyPrice >= 100 ? 2 : 4)} · now ${h.price === null ? "—" : fmtUsd(h.price, h.price >= 100 ? 2 : 4)}</div>
+          <div class="s">${h.qty} @ ${fmtPrice(h.buyPrice)} · now ${h.price === null ? "—" : fmtPrice(h.price)}</div>
           <div class="alloc">${alloc}</div>
         </div>
         <div class="holding-nums">

@@ -3,10 +3,11 @@
  * Handles devicePixelRatio scaling and resize via ResizeObserver.
  */
 
-const fmtPrice = (p) =>
-  p >= 1000
-    ? p.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })
-    : p.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 6 });
+const fmtPrice = (p) => {
+  if (p >= 1000) return p.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  if (p >= 0.01) return p.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  return "$" + p.toFixed(10).replace(/0+$/, "").replace(/\.$/, ".0"); // tiny prices keep significant digits
+};
 
 export class PriceChart {
   constructor(canvas, tooltipEl) {
