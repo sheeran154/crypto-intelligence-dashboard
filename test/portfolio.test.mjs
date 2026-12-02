@@ -3,7 +3,7 @@
  * Run: node test/portfolio.test.mjs
  */
 import assert from "node:assert/strict";
-import { holdingMath, portfolioTotals, validateHolding } from "../js/portfolio.js";
+import { holdingMath, portfolioTotals, validateHolding, fmtMoney, fmtPrice } from "../js/portfolio.js";
 
 let passed = 0;
 function check(name, fn) {
@@ -75,6 +75,24 @@ check("validation accepts decimals", () => {
   assert.equal(v.ok, true);
   assert.equal(v.qty, 0.25);
   assert.equal(v.buyPrice, 65000.5);
+});
+
+// --- money formatting (sub-cent honesty) ---
+check("fmtMoney: SHIB case — value/cost/pnl never collapse to $0.00", () => {
+  const h = holdingMath({ qty: 1000, buyPrice: 0.000005 }, 0.00000368);
+  assert.equal(fmtMoney(h.value), "$0.00368");
+  assert.equal(fmtMoney(h.cost), "$0.005");
+  assert.equal(fmtMoney(h.pnl), "-$0.00132");
+  assert.equal(fmtMoney(0), "$0.00");
+  assert.equal(fmtMoney(-0), "$0.00"); // never "-$0.00"
+  assert.equal(fmtMoney(30522.1), "$30,522.10");
+  assert.equal(fmtMoney(-327.9), "-$327.90");
+  assert.equal(fmtMoney(null), "—");
+});
+check("fmtPrice: sub-cent prices keep significant digits", () => {
+  assert.equal(fmtPrice(0.00000368), "$0.00000368");
+  assert.equal(fmtPrice(59598), "$59,598.00");
+  assert.equal(fmtPrice(72.31), "$72.3100");
 });
 
 // --- live API smoke (CoinGecko) ---

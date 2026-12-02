@@ -46,3 +46,30 @@ export function validateHolding(qtyRaw, buyPriceRaw) {
   if (!Number.isFinite(buyPrice) || buyPrice <= 0) return { ok: false, error: "Buy price must be a number greater than 0." };
   return { ok: true, qty, buyPrice };
 }
+
+/* ---------- money formatting (pure, unit-tested) ---------- */
+
+const usd = (n, digits) =>
+  n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+/** Adaptive unit-price format: tiny-priced coins keep significant digits. */
+export function fmtPrice(p) {
+  if (p === null || p === undefined || !Number.isFinite(p)) return "—";
+  if (p >= 100) return usd(p, 2);
+  if (p >= 0.01) return usd(p, 4);
+  return "$" + p.toFixed(10).replace(/0+$/, "").replace(/\.$/, ".0");
+}
+
+/**
+ * Money totals (value / cost / P/L). Normal amounts use cents, but sub-cent
+ * amounts keep significant digits so the screen never shows "$0.00" or
+ * "-$0.00" next to a nonzero return percentage.
+ */
+export function fmtMoney(n) {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "—";
+  if (n === 0) return "$0.00";
+  const abs = Math.abs(n);
+  if (abs >= 0.01) return usd(n, 2);
+  const s = abs.toFixed(8).replace(/0+$/, "").replace(/\.$/, ".0");
+  return (n < 0 ? "-$" : "$") + s;
+}

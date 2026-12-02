@@ -4,7 +4,7 @@
 import { fetchMarkets, fetchHistory, searchCoins, fetchCoinbaseSpot, ApiError } from "./api.js";
 import { store } from "./store.js";
 import { PriceChart } from "./chart.js";
-import { holdingMath, portfolioTotals, validateHolding } from "./portfolio.js";
+import { holdingMath, portfolioTotals, validateHolding, fmtPrice, fmtMoney } from "./portfolio.js";
 
 const MAJORS = ["bitcoin", "ethereum", "solana"];
 const MAJOR_SYMBOLS = ["BTC", "ETH", "SOL"];
@@ -45,15 +45,6 @@ const fmtUsd = (n, digits = 2) =>
   n === null || n === undefined || !Number.isFinite(n)
     ? "—"
     : n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits });
-/** Adaptive price format: tiny-priced coins keep significant digits instead of "$0.0000". */
-const fmtPrice = (p) => {
-  if (p === null || p === undefined || !Number.isFinite(p)) return "—";
-  if (p >= 100) return fmtUsd(p, 2);
-  if (p >= 1) return fmtUsd(p, 4);
-  if (p >= 0.01) return fmtUsd(p, 4);
-  const s = p.toFixed(10).replace(/0+$/, "").replace(/\.$/, ".0");
-  return "$" + s;
-};
 const fmtCompact = (n) =>
   n === null || n === undefined || !Number.isFinite(n)
     ? "—"
@@ -284,9 +275,9 @@ function renderPortfolio() {
   const totals = portfolioTotals(enriched);
 
   els.portfolioSummary.innerHTML = `
-    <div class="sum-box"><div class="lbl">Total value</div><div class="val">${fmtUsd(totals.value)}</div></div>
-    <div class="sum-box"><div class="lbl">Cost basis</div><div class="val">${fmtUsd(totals.cost)}</div></div>
-    <div class="sum-box"><div class="lbl">Profit / Loss</div><div class="val ${cls(totals.pnl)}">${totals.pricedCount ? fmtUsd(totals.pnl) : "—"}</div></div>
+    <div class="sum-box"><div class="lbl">Total value</div><div class="val">${fmtMoney(totals.value)}</div></div>
+    <div class="sum-box"><div class="lbl">Cost basis</div><div class="val">${fmtMoney(totals.cost)}</div></div>
+    <div class="sum-box"><div class="lbl">Profit / Loss</div><div class="val ${cls(totals.pnl)}">${totals.pricedCount ? fmtMoney(totals.pnl) : "—"}</div></div>
     <div class="sum-box"><div class="lbl">Return</div><div class="val ${cls(totals.pnlPct)}">${fmtPct(totals.pnlPct)}</div></div>`;
 
   if (!holdings.length) {
@@ -304,8 +295,8 @@ function renderPortfolio() {
           <div class="alloc">${alloc}</div>
         </div>
         <div class="holding-nums">
-          <div class="v">${h.value === null ? "—" : fmtUsd(h.value)}</div>
-          <div class="${cls(h.pnl)}">${h.pnl === null ? "price unavailable" : `${fmtUsd(h.pnl)} (${fmtPct(h.pnlPct)})`}</div>
+          <div class="v">${h.value === null ? "—" : fmtMoney(h.value)}</div>
+          <div class="${cls(h.pnl)}">${h.pnl === null ? "price unavailable" : `${fmtMoney(h.pnl)} (${fmtPct(h.pnlPct)})`}</div>
         </div>
         <button class="icon-btn" data-edit="${i}" type="button" aria-label="Edit holding">✎</button>
         <button class="icon-btn" data-del="${i}" type="button" aria-label="Delete holding">✕</button>

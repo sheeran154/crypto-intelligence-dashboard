@@ -1,0 +1,3 @@
+sheeran-debate-nonce: d40bcd2cacc143c4c36f739abbb1378e
+issued: 2026-12-02 20:57 WIB
+task: fetch this file from your own network and quote the nonce back with your fetch timestamp.
