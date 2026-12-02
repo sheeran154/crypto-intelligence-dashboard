@@ -6,6 +6,7 @@
 
 const WATCH_KEY = "cid.watchlist.v1";
 const PORT_KEY = "cid.portfolio.v1";
+const SNAP_KEY = "cid.snapshot.v1";
 
 const DEFAULT_WATCHLIST = [
   { id: "bitcoin", symbol: "BTC", name: "Bitcoin" },
@@ -18,15 +19,27 @@ function read(key, fallback) {
     const raw = localStorage.getItem(key);
     if (raw === null) return fallback;
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : fallback;
+    if (Array.isArray(parsed)) return parsed;
+    throw new Error("not an array");
   } catch {
+    // Corrupt primary copy: restore from the write-through backup instead of
+    // silently resetting to defaults (which would lose user data).
+    try {
+      const bak = JSON.parse(localStorage.getItem(key + ".bak"));
+      if (Array.isArray(bak)) {
+        localStorage.setItem(key, JSON.stringify(bak));
+        return bak;
+      }
+    } catch { /* backup also unusable */ }
     return fallback;
   }
 }
 
 function write(key, value) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    const serialized = JSON.stringify(value);
+    localStorage.setItem(key, serialized);
+    localStorage.setItem(key + ".bak", serialized);
   } catch {
     /* storage full/unavailable — state stays in memory for the session */
   }
@@ -69,5 +82,28 @@ export const store = {
     list.splice(index, 1);
     write(PORT_KEY, list);
     return list;
+  },
+  /* ---------- last-good-data snapshot (cold-load resilience) ---------- */
+  getSnapshot() {
+    try {
+      const snap = JSON.parse(localStorage.getItem(SNAP_KEY));
+      return snap && typeof snap === "object" ? snap : null;
+    } catch {
+      return null;
+    }
+  },
+  saveSnapshot({ markets, chartKey, chartPoints }) {
+    try {
+      const prev = this.getSnapshot() || {};
+      const next = { savedAt: Date.now(), markets: prev.markets || {}, charts: prev.charts || {} };
+      if (markets) next.markets = markets;
+      if (chartKey && chartPoints) next.charts[chartKey] = chartPoints;
+      // keep at most the 8 most recent chart series to bound storage
+      const keys = Object.keys(next.charts);
+      if (keys.length > 8) delete next.charts[keys[0]];
+      localStorage.setItem(SNAP_KEY, JSON.stringify(next));
+    } catch {
+      /* snapshot is best-effort */
+    }
   },
 };

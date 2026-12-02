@@ -33,6 +33,8 @@ const state = {
   chartDays: 7,
   editingIndex: null,
   chosenCoin: null,
+  pendingIds: new Set(), // watchlist coins whose first price fetch is in flight
+  snapshotAt: null, // when the displayed snapshot data was saved (stale marker)
 };
 
 const chart = new PriceChart($("chart"), $("chart-tooltip"));
@@ -92,26 +94,39 @@ function renderCards() {
 }
 
 /* ---------- chart ---------- */
-async function loadChart() {
-  els.chartLoading.hidden = false;
-  try {
-    const points = await fetchHistory(state.selected.id, state.chartDays);
-    chart.setData(points);
-    const first = points[0]?.price;
-    const last = points[points.length - 1]?.price;
-    const hi = Math.max(...points.map((p) => p.price));
-    const lo = Math.min(...points.map((p) => p.price));
-    const chg = first ? ((last - first) / first) * 100 : null;
-    els.chartStats.innerHTML = `
+function renderChartPoints(points) {
+  chart.setData(points);
+  const first = points[0]?.price;
+  const last = points[points.length - 1]?.price;
+  const hi = Math.max(...points.map((p) => p.price));
+  const lo = Math.min(...points.map((p) => p.price));
+  const chg = first ? ((last - first) / first) * 100 : null;
+  els.chartStats.innerHTML = `
       <span>Now <b>${fmtUsd(last, last >= 100 ? 2 : 4)}</b></span>
       <span>Period <b class="${cls(chg)}">${fmtPct(chg)}</b></span>
       <span>High <b>${fmtUsd(hi, hi >= 100 ? 2 : 4)}</b></span>
       <span>Low <b>${fmtUsd(lo, lo >= 100 ? 2 : 4)}</b></span>`;
+}
+
+async function loadChart() {
+  const chartKey = `${state.selected.id}:${state.chartDays}`;
+  const snap = store.getSnapshot();
+  const snapPoints = snap?.charts?.[chartKey];
+  if (snapPoints?.length) renderChartPoints(snapPoints); // instant paint from snapshot
+  els.chartLoading.hidden = Boolean(snapPoints?.length);
+  try {
+    const points = await fetchHistory(state.selected.id, state.chartDays);
+    renderChartPoints(points);
+    store.saveSnapshot({ chartKey, chartPoints: points });
     hideError();
   } catch (e) {
-    chart.setData([]);
-    els.chartStats.innerHTML = "";
-    showError(e instanceof ApiError ? e.message : "Could not load chart data.");
+    if (snapPoints?.length) {
+      showError(`Chart API unreachable — showing saved chart from ${new Date(snap.savedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}.`);
+    } else {
+      chart.setData([]);
+      els.chartStats.innerHTML = "";
+      showError(e instanceof ApiError ? e.message : "Could not load chart data.");
+    }
   } finally {
     els.chartLoading.hidden = true;
   }
@@ -144,7 +159,8 @@ function renderWatchlist() {
   els.watchlist.innerHTML = list
     .map((c) => {
       const m = state.markets.get(c.id);
-      const price = m ? fmtUsd(m.price, m.price >= 100 ? 2 : 4) : "—";
+      const pending = state.pendingIds.has(c.id);
+      const price = m ? fmtUsd(m.price, m.price >= 100 ? 2 : 4) : pending ? "…" : "—";
       const chg = m ? `<span class="${cls(m.change24h)}">${fmtPct(m.change24h)}</span>` : "";
       const img = m?.image ? `<img src="${esc(m.image)}" alt="" loading="lazy" onerror="this.remove()" />` : "";
       return `
@@ -221,10 +237,23 @@ function wireSearch(input, resultsEl, onPick) {
   });
 }
 
-wireSearch(els.searchInput, els.searchResults, (coin) => {
+wireSearch(els.searchInput, els.searchResults, async (coin) => {
   store.addToWatchlist(coin);
-  selectCoin(coin);
-  refreshMarkets();
+  state.pendingIds.add(coin.id);
+  selectCoin(coin); // renders the row immediately with a "…" price
+  // Targeted single-coin fetch: price lands in ~1 request instead of
+  // waiting for the next 60s poll (and the TTL cache absorbs repeats).
+  try {
+    const fresh = await fetchMarkets([coin.id]);
+    for (const [id, row] of fresh) state.markets.set(id, row);
+    persistSnapshot();
+  } catch {
+    /* row keeps "—" until the next poll; banner from refresh path covers errors */
+  } finally {
+    state.pendingIds.delete(coin.id);
+    renderWatchlist();
+    renderPortfolio();
+  }
 });
 
 /* ---------- portfolio ---------- */
@@ -352,9 +381,12 @@ function neededIds() {
   return [...ids];
 }
 
-async function refreshMarkets() {
+async function refreshMarkets({ force = false } = {}) {
   try {
-    state.markets = await fetchMarkets(neededIds());
+    const fresh = await fetchMarkets(neededIds(), { force });
+    for (const [id, row] of fresh) state.markets.set(id, row);
+    state.snapshotAt = null;
+    persistSnapshot();
     hideError();
   } catch (e) {
     // Coinbase fallback keeps the majors alive during a CoinGecko outage.
@@ -366,6 +398,9 @@ async function refreshMarkets() {
         state.markets.set(id, { ...(prev || { id, symbol: sym, name: sym }), price });
       }
       showError("CoinGecko is unreachable — showing Coinbase spot prices for BTC/ETH/SOL. Other data may be stale.");
+    } else if (state.snapshotAt) {
+      const when = new Date(state.snapshotAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+      showError(`Price API unreachable — showing saved data from ${when}.`);
     } else {
       showError(e instanceof ApiError ? e.message : "Could not load prices.");
     }
@@ -373,21 +408,39 @@ async function refreshMarkets() {
   renderCards();
   renderWatchlist();
   renderPortfolio();
-  els.lastUpdated.textContent = "Updated " + new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  els.lastUpdated.textContent = state.snapshotAt
+    ? "Saved " + new Date(state.snapshotAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    : "Updated " + new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+function persistSnapshot() {
+  store.saveSnapshot({ markets: Object.fromEntries(state.markets) });
 }
 
 async function refreshAll() {
   els.refreshBtn.disabled = true;
   els.refreshBtn.textContent = "Refreshing…";
-  await Promise.all([refreshMarkets(), loadChart()]);
+  await Promise.all([refreshMarkets({ force: true }), loadChart()]);
   els.refreshBtn.disabled = false;
   els.refreshBtn.textContent = "⟳ Refresh";
 }
 els.refreshBtn.addEventListener("click", refreshAll);
 
 /* ---------- boot ---------- */
+// Cold load paints the last saved snapshot instantly; live data replaces it
+// as soon as the API answers. With the API down, the snapshot stays on
+// screen (labeled with its save time) instead of "No data" placeholders.
+const bootSnap = store.getSnapshot();
+if (bootSnap?.markets && Object.keys(bootSnap.markets).length) {
+  state.markets = new Map(Object.entries(bootSnap.markets));
+  state.snapshotAt = bootSnap.savedAt;
+}
 els.chartTitle.textContent = `${state.selected.name} (${state.selected.symbol})`;
+renderCards();
 renderWatchlist();
 renderPortfolio();
+if (state.snapshotAt) {
+  els.lastUpdated.textContent = "Saved " + new Date(state.snapshotAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
 refreshAll();
-setInterval(refreshMarkets, REFRESH_MS);
+setInterval(() => refreshMarkets(), REFRESH_MS);
