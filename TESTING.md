@@ -44,7 +44,10 @@ Live API smoke tests (CoinGecko, real network):
    backup key and restores from it if the primary copy is ever corrupt, instead
    of silently resetting to defaults.
 5. **Broken coin icons in fallback mode.** Market cards rendered `<img src="undefined">`
-   when no icon URL was known; the image is now omitted until a URL exists.
+   when no icon URL was known; the image is now omitted until a URL exists, and
+   every coin image self-removes on load failure (`onerror`) so a CDN outage can
+   never leave broken-image glyphs. Verified with a deliberate broken-URL render:
+   clean text-only cards, zero glyphs.
 
 ## Screenshots
 
