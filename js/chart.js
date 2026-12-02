@@ -9,6 +9,19 @@ const fmtPrice = (p) => {
   return "$" + p.toFixed(10).replace(/0+$/, "").replace(/\.$/, ".0"); // tiny prices keep significant digits
 };
 
+/**
+ * Append the live market price as the final point so the drawn line, the
+ * "Now" stat, and the Period % all describe the same instant as the price
+ * cards. Without this, a cached history series (5-min TTL) can show a stale
+ * "Now" next to a freshly refreshed card.
+ */
+export function withLivePoint(points, livePrice, now = Date.now()) {
+  if (!points?.length || livePrice === null || livePrice === undefined || !Number.isFinite(livePrice)) return points;
+  const last = points[points.length - 1];
+  if (now <= last.t) return points;
+  return [...points, { t: now, price: livePrice }];
+}
+
 export class PriceChart {
   constructor(canvas, tooltipEl) {
     this.canvas = canvas;

@@ -3,7 +3,7 @@
  */
 import { fetchMarkets, fetchHistory, searchCoins, fetchCoinbaseSpot, ApiError } from "./api.js";
 import { store } from "./store.js";
-import { PriceChart } from "./chart.js";
+import { PriceChart, withLivePoint } from "./chart.js";
 import { holdingMath, portfolioTotals, validateHolding, fmtPrice, fmtMoney } from "./portfolio.js";
 
 const MAJORS = ["bitcoin", "ethereum", "solana"];
@@ -36,6 +36,7 @@ const state = {
   pendingIds: new Set(), // watchlist coins whose first price fetch is in flight
   snapshotAt: null, // when the displayed snapshot data was saved (stale marker)
   chartSeq: 0, // increments per loadChart; stale fetches must not paint
+  lastChartPoints: null, // raw history series, re-rendered with fresh live price on each poll
 };
 
 const chart = new PriceChart($("chart"), $("chart-tooltip"));
@@ -103,7 +104,9 @@ function renderCards() {
 }
 
 /* ---------- chart ---------- */
-function renderChartPoints(points) {
+function renderChartPoints(rawPoints) {
+  const live = state.markets.get(state.selected.id)?.price ?? null;
+  const points = withLivePoint(rawPoints, live);
   chart.setData(points);
   const first = points[0]?.price;
   const last = points[points.length - 1]?.price;
@@ -117,16 +120,17 @@ function renderChartPoints(points) {
       <span>Low <b>${fmtPrice(lo)}</b></span>`;
 }
 
-async function loadChart() {
+async function loadChart({ force = false } = {}) {
   const mySeq = ++state.chartSeq; // race guard: only the latest request may paint
   const chartKey = `${state.selected.id}:${state.chartDays}`;
   const snap = store.getSnapshot();
   const snapPoints = snap?.charts?.[chartKey];
-  if (snapPoints?.length) renderChartPoints(snapPoints); // instant paint from snapshot
+  if (snapPoints?.length) { state.lastChartPoints = snapPoints; renderChartPoints(snapPoints); } // instant paint from snapshot
   els.chartLoading.hidden = Boolean(snapPoints?.length);
   try {
-    const points = await fetchHistory(state.selected.id, state.chartDays);
+    const points = await fetchHistory(state.selected.id, state.chartDays, { force });
     if (mySeq !== state.chartSeq) return; // a newer selection superseded this fetch
+    state.lastChartPoints = points;
     renderChartPoints(points);
     store.saveSnapshot({ chartKey, chartPoints: points });
     hideError();
@@ -431,7 +435,8 @@ function persistSnapshot() {
 async function refreshAll() {
   els.refreshBtn.disabled = true;
   els.refreshBtn.textContent = "Refreshing…";
-  await Promise.all([refreshMarkets({ force: true }), loadChart()]);
+  await refreshMarkets({ force: true });
+  await loadChart({ force: true }); // manual refresh freshens the line too, not just the cards
   els.refreshBtn.disabled = false;
   els.refreshBtn.textContent = "⟳ Refresh";
 }
@@ -454,4 +459,7 @@ if (state.snapshotAt) {
   els.lastUpdated.textContent = "Saved " + savedLabel(state.snapshotAt);
 }
 refreshAll();
-setInterval(() => refreshMarkets(), REFRESH_MS);
+setInterval(async () => {
+  await refreshMarkets();
+  if (state.lastChartPoints) renderChartPoints(state.lastChartPoints);
+}, REFRESH_MS);

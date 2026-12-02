@@ -90,4 +90,19 @@ check("snapshot: corrupt primary watchlist restores from backup", () => {
   assert.ok(list.some((c) => c.id === "cardano"), "backup restored the coin");
 });
 
+// --- chart "Now" consistency (Hermes round-3 repro) ---
+const { withLivePoint } = await import("../js/chart.js");
+check("withLivePoint: stale series end 60000 + live 61000 -> Now/Period use 61000", () => {
+  const pts = [{ t: 1000, price: 59000 }, { t: 2000, price: 60000 }];
+  const out = withLivePoint(pts, 61000, 3000);
+  assert.equal(out[out.length - 1].price, 61000);
+  const period = ((out[out.length - 1].price - out[0].price) / out[0].price) * 100;
+  assert.ok(Math.abs(period - 3.3898) < 0.001);
+  assert.equal(pts.length, 2, "original series not mutated");
+});
+check("withLivePoint: no live price -> series unchanged", () => {
+  const pts = [{ t: 1000, price: 5 }];
+  assert.equal(withLivePoint(pts, null, 2000), pts);
+});
+
 console.log(`\nALL ${passed} CACHE/SNAPSHOT TESTS PASS`);

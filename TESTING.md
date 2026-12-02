@@ -2,9 +2,9 @@
 
 Tested 2026-12-02 (WIB). Live app: https://sheeran154.github.io/crypto-intelligence-dashboard/
 
-## Automated tests — 21/21 PASS
+## Automated tests — 23/23 PASS
 
-`node test/cache.test.mjs` (7 tests, counting fetch stub + localStorage shim):
+`node test/cache.test.mjs` (9 tests, counting fetch stub + localStorage shim):
 - markets repeat within TTL = 0 extra requests; force bypasses TTL ✓
 - history: 4 ranges clicked twice = 4 requests total (not 8) ✓
 - dedupe: 5 concurrent identical calls share 1 request ✓
@@ -95,3 +95,13 @@ Live API smoke tests (CoinGecko, real network):
    P/L -$0.00 beside RETURN -26.40%. Fix: `fmtMoney` keeps significant digits
    below one cent and never renders "-$0.00". Proven by unit test + screenshot
    (`shots/shib-repro-fixed.png`): $0.00368 / $0.005 / -$0.00132 / -26.40%.
+
+10. **Chart "Now" stale vs refreshed cards (found by Hermes, debate round 3).**
+    Manual Refresh forced markets but history stayed on its 5-min TTL, and the
+    chart's "Now"/Period came from the cached series' last point — two different
+    "now" prices on one screen. Fix: manual refresh forces history too; the
+    live market price is appended as the final chart point (`withLivePoint`) so
+    line, Now, and Period share one instant; each 60s poll re-renders the chart
+    with the fresh live price. Proven by unit test + deterministic screenshot
+    (`shots/now-sync-fixed.png`): history ends 60,000, live 61,000 → card and
+    chart both $61,000.00, Period +3.39%.

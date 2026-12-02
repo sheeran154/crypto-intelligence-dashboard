@@ -100,13 +100,13 @@ export async function fetchMarkets(ids, { force = false } = {}) {
 }
 
 /** Price history: returns [{t, price}] for the given range in days. */
-export async function fetchHistory(id, days) {
+export async function fetchHistory(id, days, { force = false } = {}) {
   return cached(`history:${id}:${days}`, TTL.history, async () => {
     const url = `${CG}/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=${days}`;
     const data = await getJson(url);
     if (!data || !Array.isArray(data.prices)) throw new ApiError("Unexpected chart data format.");
     return data.prices.map(([t, price]) => ({ t, price }));
-  });
+  }, { force });
 }
 
 /** Search coins by name/symbol. Returns [{id, symbol, name, rank}]. */
