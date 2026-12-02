@@ -69,7 +69,7 @@ function renderCards() {
     return `
     <button class="card${sel}" data-coin="${m.id}" type="button" aria-label="Chart ${esc(m.name)}">
       <div class="card-top">
-        ${m.image ? `<img src="${esc(m.image)}" alt="" loading="lazy" />` : ""}
+        ${m.image ? `<img src="${esc(m.image)}" alt="" loading="lazy" onerror="this.remove()" />` : ""}
         <span class="card-name">${esc(m.name)}</span>
         <span class="card-sym">${esc(m.symbol)} · #${m.rank ?? "—"}</span>
       </div>
@@ -146,7 +146,7 @@ function renderWatchlist() {
       const m = state.markets.get(c.id);
       const price = m ? fmtUsd(m.price, m.price >= 100 ? 2 : 4) : "—";
       const chg = m ? `<span class="${cls(m.change24h)}">${fmtPct(m.change24h)}</span>` : "";
-      const img = m?.image ? `<img src="${esc(m.image)}" alt="" loading="lazy" />` : "";
+      const img = m?.image ? `<img src="${esc(m.image)}" alt="" loading="lazy" onerror="this.remove()" />` : "";
       return `
       <div class="watch-row">
         ${img}
@@ -196,7 +196,7 @@ function wireSearch(input, resultsEl, onPick) {
           .map(
             (c) => `
           <button class="search-item" data-id="${c.id}" type="button">
-            ${c.thumb ? `<img src="${esc(c.thumb)}" alt="" loading="lazy" />` : ""}
+            ${c.thumb ? `<img src="${esc(c.thumb)}" alt="" loading="lazy" onerror="this.remove()" />` : ""}
             <span>${esc(c.name)} <span style="color:var(--muted)">${esc(c.symbol)}</span></span>
             <span class="rank">${c.rank ? "#" + c.rank : ""}</span>
           </button>`
