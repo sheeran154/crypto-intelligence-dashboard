@@ -37,6 +37,14 @@ Live API smoke tests (CoinGecko, real network):
    Fix: `[hidden] { display: none !important; }`.
 2. **Chart x-axis first date label clipped** ("ov 25"). Edge labels now align
    left/right inside the plot area instead of centering on the edge points.
+3. **Duplicate holding on a double Save click.** A rapid double-click could run
+   the save handler twice. Fix: save guard (in-flight flag + modal-hidden check).
+4. **Persistence hardening.** A flaky browser session once lost stored state
+   during a CoinGecko-outage/retry sequence. The store now keeps a write-through
+   backup key and restores from it if the primary copy is ever corrupt, instead
+   of silently resetting to defaults.
+5. **Broken coin icons in fallback mode.** Market cards rendered `<img src="undefined">`
+   when no icon URL was known; the image is now omitted until a URL exists.
 
 ## Screenshots
 
