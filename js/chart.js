@@ -119,13 +119,16 @@ export class PriceChart {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // x labels: first / mid / last date
+    // x labels: first / mid / last date (edge labels clamped inside the plot)
     ctx.fillStyle = "#8b93a7";
-    ctx.textAlign = "center";
     const fmtDate = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    [0, Math.floor((this.points.length - 1) / 2), this.points.length - 1].forEach((i) => {
-      ctx.fillText(fmtDate(this.points[i].t), X(i), h - 6);
-    });
+    const lastI = this.points.length - 1;
+    ctx.textAlign = "left";
+    ctx.fillText(fmtDate(this.points[0].t), padL, h - 6);
+    ctx.textAlign = "center";
+    ctx.fillText(fmtDate(this.points[Math.floor(lastI / 2)].t), X(Math.floor(lastI / 2)), h - 6);
+    ctx.textAlign = "right";
+    ctx.fillText(fmtDate(this.points[lastI].t), padL + plotW, h - 6);
 
     // crosshair
     if (this.hoverIndex !== null && this.points[this.hoverIndex]) {
