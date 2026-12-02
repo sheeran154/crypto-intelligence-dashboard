@@ -1,5 +1,8 @@
 # Crypto Intelligence Dashboard
 
+**Live demo:** https://sheeran154.github.io/crypto-intelligence-dashboard/
+**Source:** https://github.com/sheeran154/crypto-intelligence-dashboard
+
 A production-quality crypto dashboard: live BTC/ETH/SOL prices, interactive charts,
 a searchable editable watchlist, and a portfolio tracker with accurate P/L math.
 No build step, no API key, no hardcoded prices — all market data is live.
